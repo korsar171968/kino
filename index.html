@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Шоураннер: Симулятор Киностудии 🎬</title>
+    <style>
+        :root {
+            --neon-blue: #a0c4ff;
+            --neon-peach: #ffc6ff;
+            --studio-dark: #12131a;
+            --glass: rgba(255, 255, 255, 0.06);
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            min-height: 100vh;
+            font-family: 'Segoe UI', sans-serif;
+            background: radial-gradient(circle at center, #242530 0%, var(--studio-dark) 100%);
+            color: #e0e0e6;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        .studio-glow {
+            position: absolute;
+            width: 500px; height: 500px;
+            background: radial-gradient(circle, rgba(220, 240, 255, 0.1) 0%, transparent 70%);
+            filter: blur(80px);
+            z-index: 1; pointer-events: none;
+            top: 10%; left: 10%;
+        }
+
+        .screen {
+            display: none;
+            min-height: 100vh;
+            width: 100%;
+            max-width: 950px;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+            box-sizing: border-box;
+            z-index: 10;
+            position: relative;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+            opacity: 0; transform: scale(0.95);
+        }
+
+        .screen.active { display: flex; opacity: 1; transform: scale(1); }
+
+        .studio-card {
+            background: var(--glass);
+            backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 40px;
+            padding: 45px;
+            width: 100%;
+            box-sizing: border-box;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.4);
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2.2rem; font-weight: 300; letter-spacing: 3px;
+            text-transform: uppercase; margin-bottom: 10px;
+            background: linear-gradient(45deg, #fff, var(--neon-peach));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+
+        p { color: #b0b0bc; line-height: 1.6; font-size: 1.05rem; }
+
+        .setup-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 35px;
+        }
+
+        .input-cinema {
+            background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.15);
+            padding: 15px 20px; border-radius: 20px; color: white; font-size: 1rem; outline: none;
+        }
+
+        .casting-shelf {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; margin-top: 30px;
+        }
+
+        .actor-card {
+            background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 25px; padding: 20px; cursor: pointer; transition: 0.3s;
+            display: flex; flex-direction: column; align-items: center;
+        }
+
+        .actor-card:hover { border-color: var(--neon-blue); transform: translateY(-5px); }
+        .actor-card.selected { background: rgba(160, 196, 255, 0.15); border-color: var(--neon-blue); }
+
+        .actor-avatar { font-size: 3.5rem; margin-bottom: 12px; }
+        .actor-name { font-weight: bold; font-size: 1.1rem; margin-bottom: 5px; }
+        .actor-stat { font-size: 0.85rem; color: #a0a0ab; margin: 2px 0; }
+
+        .btn-cinema {
+            background: linear-gradient(90deg, var(--neon-blue), var(--neon-peach));
+            color: #12131a; border: none; padding: 16px 50px; border-radius: 25px;
+            font-weight: bold; font-size: 1.1rem; cursor: pointer; transition: 0.3s;
+            text-transform: uppercase; letter-spacing: 1px; margin-top: 35px;
+        }
+
+        .btn-cinema:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(160, 196, 255, 0.3); }
+
+        .top-bar {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(20, 20, 30, 0.8); border: 1px solid rgba(255,255,255,0.1);
+            padding: 10px 30px; border-radius: 30px; display: flex; gap: 40px;
+            font-weight: bold; z-index: 100; backdrop-filter: blur(10px); font-size: 0.95rem;
+        }
+
+        /* Блок итогов */
+        .result-box {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 30px; text-align: left;
+        }
+        .stat-card {
+            background: rgba(255,255,255,0.02); pading: 20px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05); padding: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="studio-glow"></div>
+
+    <div id="studio-top-bar" class="top-bar" style="display: none;">
+        <div>💰 БЮДЖЕТ: <span id="bar-budget">$0</span> млн</div>
+        <div>📈 ОЖИДАНИЕ: <span id="bar-hype">0</span>%</div>
+    </div>
+
+    <!-- ЭКРАН 1: Создание -->
+    <div id="screen-setup" class="screen active">
+        <div class="studio-card">
+            <h1>Шоураннер: Производство 🎬</h1>
+            <p>Создай свой хит, набери актёров и справься с кризисами на съёмочной площадке.</p>
+            <div class="setup-grid">
+                <input type="text" id="series-name" class="input-cinema" placeholder="Название сериала...">
+                <select id="series-genre" class="input-cinema">
+                    <option value="none">Выбери жанр</option>
+                    <option value="drama">Дорама 🌸</option>
+                    <option value="anime">Аниме ✨</option>
+                    <option value="horror">Хоррор 👁️</option>
+                    <option value="detective">Детектив 🧠</option>
+                </select>
+            </div>
+            <button class="btn-cinema" onclick="startCasting()">Начать кастинг 👥</button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 2: Кастинг -->
+    <div id="screen-casting" class="screen">
+        <div class="studio-card">
+            <h1>Кастинг актёров</h1>
+            <p>Выбери ровно двух актёров на главные роли.</p>
+            <div class="casting-shelf" id="actors-container"></div>
+            <button class="btn-cinema" onclick="startProduction()">Начать съёмки 🎥</button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 3: Съёмки -->
+    <div id="screen-production" class="screen">
+        <div class="studio-card">
+            <h1 id="prod-title">Идёт мотор... 🎥</h1>
+            <p id="prod-subtitle">Сериал на стадии производства. Следи за шкалой.</p>
+            <div style="width: 100%; background: rgba(255,255,255,0.05); height: 16px; border-radius: 10px; margin: 30px 0; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
+                <div id="production-progress" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--neon-blue), var(--neon-peach)); transition: width 0.05s linear;"></div>
+            </div>
+            <div id="crisis-zone" style="display: none; background: rgba(255, 51, 51, 0.05); border: 1px solid rgba(255, 51, 51, 0.2); padding: 25px; border-radius: 25px; margin-top: 20px;">
+                <h3 style="color: #ff5555; margin-top: 0;">🚨 ЧП НА ПЛОЩАДКЕ!</h3>
+                <p id="crisis-text" style="color: #fff;"></p>
+                <div id="crisis-options" style="display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 20px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 4: Финал и Премьера -->
+    <div id="screen-results" class="screen">
+        <div class="studio-card">
+            <h1 id="res-title">ГРАНДИОЗНАЯ ПРЕМЬЕРА! 🍿</h1>
+            <p> Твой сериал вышел на стримингах. Вот сводка и оценки критиков:</p>
+            
+            <div class="result-box">
+                <div class="stat-card">
+                    <h3 style="color:var(--neon-blue); margin-top:0;">📊 Финансовый отчет</h3>
+                    <p id="res-money">Чистая прибыль: расчет...</p>
+                    <p id="res-left-budget">Остаток бюджета: расчет...</p>
+                </div>
+                <div class="stat-card">
+                    <h3 style="color:var(--neon-peach); margin-top:0;">⭐ Рейтинг зрителей</h3>
+                    <h2 id="res-rating" style="font-size:3rem; margin:10px 0; color:#ffd700;">0 / 10</h2>
+                    <p id="res-verdict" style="font-style:italic; font-size:0.95rem;"></p>
+                </div>
+            </div>
+            <button class="btn-cinema" onclick="location.reload()">Создать новый сериал 🔄</button>
+        </div>
+    </div>
+
+    <script>
+        let showData = { name: '', genre: '', budget: 0, hype: 0, selectedActors: [] };
+        let productionInterval;
+        let progress = 0;
+        let currentCrisis = 0;
+
+        const actorsDatabase = [
+            { id: 1, name: "Кей Си", emoji: "🦊", cost: 15, skill: 90, hype: 95, desc: "Капризная суперзвезда" },
+            { id: 2, name: "Ли Мин", emoji: "🐼", cost: 12, skill: 85, hype: 80, desc: "Любимец дорамщиков" },
+            { id: 3, name: "Анна С.", emoji: "🐱", cost: 5, skill: 70, hype: 40, desc: "Талантливый новичок" },
+            { id: 4, name: "Марк В.", emoji: "🦁", cost: 8, skill: 75, hype: 60, desc: "Харизматичный профи" },
+            { id: 5, name: "Юми", emoji: "🐰", cost: 14, skill: 95, hype: 85, desc: "Икона аниме-косплея" },
+            { id: 6, name: "Дэнни", emoji: "🐺", cost: 4, skill: 65, hype: 30, desc: "Актер массовки" }
+        ];
+
+        const crises = [
+            {
+                text: "Шаг 1 (25%): Сценарист ушёл в депрессию и отказывается писать финал.",
+                options: [
+                    { t: "Выплатить ему бонус из бюджета (-$5 млн)", effect: () => { showData.budget -= 5; showData.hype += 15; } },
+                    { t: "Заставить ИИ дописать финал (Бесплатно)", effect: () => { showData.hype -= 15; } }
+                ]
+            },
+            {
+                text: "Шаг 2 (50%): Папарацци слили секретные кадры в сеть. Сюжет раскрыт!",
+                options: [
+                    { t: "Нанять адвокатов и заблокировать сливы (-$3 млн)", effect: () => { showData.budget -= 3; } },
+                    { t: "Выдать это за спланированный хайп (Бесплатно)", effect: () => { showData.hype += 20; } }
+                ]
+            },
+            {
+                text: "Шаг 3 (75%): Главный актер капризничает и требует личный вертолёт на съемки.",
+                options: [
+                    { t: "Купить ему вертолёт ради спокойствия (-$6 млн)", effect: () => { showData.budget -= 6; showData.hype += 5; } },
+                    { t: "Пригрозить штрафом по контракту (Бесплатно)", effect: () => { showData.hype -= 10; } }
+                ]
+            },
+            {
+                text: "Шаг 4 (90%): Локацию для съемок финала затопило сильным ливнем.",
+                options: [
+                    { t: "Построить новые декорации в павильоне (-$4 млн)", effect: () => { showData.budget -= 4; } },
+                    { t: "Переписать финал под дождливую погоду (Бесплатно)", effect: () => { showData.hype += 5; } }
+                ]
+            }
+        ];
+
+        function changeScreen(fromId, toId) {
+            document.getElementById(fromId).classList.remove('active');
+            document.getElementById(toId).classList.add('active');
+        }
+
+        function startCasting() {
+            showData.name = document.getElementById('series-name').value.trim();
+            showData.genre = document.getElementById('series-genre').value;
+            if(!showData.name || showData.genre === 'none') return;
+
+            showData.budget = showData.genre === 'horror' ? 25 : 45;
+            showData.hype = 20;
+
+            document.getElementById('bar-budget').innerText = `$${showData.budget}`;
+            document.getElementById('bar-hype').innerText = showData.hype;
+            document.getElementById('studio-top-bar').style.display = 'flex';
+
+            renderActors();
+            changeScreen('screen-setup', 'screen-casting');
+        }
+
+        function renderActors() {
+            const container = document.getElementById('actors-container');
+            container.innerHTML = '';
+            actorsDatabase.forEach(actor => {
+                const card = document.createElement('div');
+                card.className = 'actor-card';
+                card.innerHTML = `
+                    <div class="actor-avatar">${actor.emoji}</div>
+                    <div class="actor-name">${actor.name}</div>
+                    <div class="actor-stat" style="color:#ffb7a1">Гонорар: $${actor.cost} млн</div>
+                    <div class="actor-stat">Мастерство: ${actor.skill}%</div>
+                `;
+                card.onclick = () => selectActor(actor, card);
+                container.appendChild(card);
+            });
+        }
+
+        function selectActor(actor, element) {
+            if (showData.selectedActors.some(a => a.id === actor.id)) {
+                showData.selectedActors = showData.selectedActors.filter(a => a.id !== actor.id);
+                element.classList.remove('selected');
+                showData.budget += actor.cost;
+            } else {
+                if (showData.selectedActors.length >= 2 || showData.budget < actor.cost) return;
+                showData.selectedActors.push(actor);
+                element.classList.add('selected');
+                showData.budget -= actor.cost;
+            }
+            document.getElementById('bar-budget').innerText = `$${showData.budget}`;
+        }
+
+        function startProduction() {
+            if (showData.selectedActors.length < 2) return;
+            document.getElementById('prod-title').innerText = `СЪЁМКИ: "${showData.name.toUpperCase()}"`;
+            changeScreen('screen-casting', 'screen-production');
+            setTimeout(runTimeline, 1000);
+        }
+
+        function runTimeline() {
+            productionInterval = setInterval(() => {
+                progress += 1;
+                document.getElementById('production-progress').style.width = progress + "%";
+
+                if (progress === 25 && currentCrisis === 0) { clearInterval(productionInterval); triggerCrisis(0); }
+                else if (progress === 50 && currentCrisis === 1) { clearInterval(productionInterval); triggerCrisis(1); }
+                else if (progress === 75 && currentCrisis === 2) { clearInterval(productionInterval); triggerCrisis(2); }
+                else if (progress === 90 && currentCrisis === 3) { clearInterval(productionInterval); triggerCrisis(3); }
+                else if (progress >= 100) {
+                    clearInterval(productionInterval);
+                    setTimeout(showFinalResults, 1000);
+                }
+            }, 40);
+        }
+
+        function triggerCrisis(index) {
+            currentCrisis = index + 1;
+            const crisis = crises[index];
+            document.getElementById('crisis-text').innerText = crisis.text;
+            const optionsZone = document.getElementById('crisis-options');
+            optionsZone.innerHTML = '';
+
+            crisis.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-cinema';
+                btn.style.marginTop = '0'; btn.style.padding = '10px';
+                btn.innerText = opt.t;
+                btn.onclick = () => {
+                    opt.effect();
+                    document.getElementById('bar-budget').innerText = `$${showData.budget}`;
+                    document.getElementById('bar-hype').innerText = showData.hype;
+                    document.getElementById('crisis-zone').style.display = 'none';
+                    runTimeline();
+                };
+                optionsZone.appendChild(btn);
+            });
+            document.getElementById('crisis-zone').style.display = 'block';
+        }
+
+        function showFinalResults() {
+            document.getElementById('studio-top-bar').style.display = 'none';
+            document.getElementById('res-title').innerText = `ПРЕМЬЕРА: СЕРИАЛ "${showData.name.toUpperCase()}"`;
+
+            // Расчет скилла команды
+            let avgSkill = (showData.selectedActors[0].skill + showData.selectedActors[1].skill) / 2;
+            
+            // Расчет рейтинга на основе Хайпа и Скилла (от 1 до 10)
+            let finalRating = ((showData.hype + avgSkill) / 20).toFixed(1);
+            if(finalRating > 10) finalRating = 10;
+            if(finalRating < 1) finalRating = 1.2;
+
+            // Сборы
+            let boxOffice = Math.round(showData.hype * 1.5);
+            let profit = boxOffice - (40 - showData.budget); // Доход минус затраты
+
+            document.getElementById('res-rating').innerText = `⭐ ${finalRating} / 10`;
+            document.getElementById('res-money').innerHTML = `Кассовые сборы: <b>$${boxOffice} млн</b><br>Чистая прибыль студии: <b>$${profit} млн</b>`;
+            document.getElementById('res-left-budget').innerText = `Сэкономленный бюджет: $${showData.budget} млн`;
+
+            let verdict = "";
+            if(finalRating >= 8.5) verdict = "🔥 Шедевр! Зрители штурмуют стриминги, а критики требуют выдать вам премию 'Оскар'!";
+            else if(finalRating >= 6.5) verdict = "👍 Хороший сериал. Фанатам зашло, студия получила стабильный доход и хорошие отзывы.";
+            else if(finalRating >= 4.5) verdict = "😐 Проходной проект. Посмотрели и забыли. Критики ругают банальный сюжет.";
+            else verdict = "💩 Полный провал. Актеры переигрывают, спецэффекты выглядят дешево, а фанаты пишут гневные отзывы.";
+
+            document.getElementById('res-verdict').innerText = verdict;
+            changeScreen('screen-production', 'screen-results');
+        }
+    </script>
+</body>
+</html>
